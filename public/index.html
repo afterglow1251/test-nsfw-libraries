@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nsfw-libs-compare</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #1f1f1f;
+      --muted: #6b6b6b;
+      --border: #e4e4e7;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --ok: #15803d;
+      --fail: #b91c1c;
+      --warn: #b45309;
+      --surface: #fafafa;
+      --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 1px 6px rgba(0,0,0,0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f0f10;
+        --fg: #e6e6e6;
+        --muted: #9a9a9a;
+        --border: #2a2a2c;
+        --accent: #818cf8;
+        --accent-hover: #a5b4fc;
+        --ok: #4ade80;
+        --fail: #f87171;
+        --warn: #fbbf24;
+        --surface: #1a1a1c;
+        --shadow: 0 1px 3px rgba(0,0,0,0.4);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+      color: var(--fg);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    h1 { font-weight: 700; margin: 0 0 0.25rem; font-size: 1.75rem; }
+    h2 { font-weight: 600; margin: 2rem 0 0.75rem; font-size: 1.2rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1.5rem; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      background: var(--surface);
+    }
+    .dropzone:hover, .dropzone.over {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    }
+    .dropzone strong { font-size: 1.05rem; }
+    .dropzone .hint { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
+    .picker-row { margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: center; }
+    .picker {
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .picker:hover { border-color: var(--accent); color: var(--accent); }
+    .previews {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .preview {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .preview .remove {
+      position: absolute; top: 4px; right: 4px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(0,0,0,0.65); color: white; border: none;
+      cursor: pointer; font-size: 14px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .controls {
+      margin-top: 1.5rem;
+      display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+    }
+    .mode-block { margin-top: 1.5rem; }
+    .mode-title-row {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+      color: var(--fg);
+    }
+    .mode-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.75rem;
+    }
+    .mode-card {
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem 1rem;
+      cursor: pointer;
+      background: var(--surface);
+      transition: border-color 0.15s, background 0.15s;
+      display: block;
+    }
+    .mode-card:hover { border-color: var(--accent); }
+    .mode-card input { position: absolute; opacity: 0; pointer-events: none; }
+    .mode-card:has(input:checked) {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    }
+    .mode-card .mode-icon { font-size: 1.5rem; line-height: 1; margin-bottom: 0.3rem; }
+    .mode-card .mode-name {
+      font-weight: 600;
+      font-size: 0.98rem;
+      margin-bottom: 0.4rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .mode-card .mode-tag {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      background: var(--border);
+      color: var(--muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .mode-card:has(input:checked) .mode-tag {
+      background: var(--accent);
+      color: white;
+    }
+    .mode-card .mode-desc {
+      color: var(--muted);
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+    .mode-card .mode-desc strong { color: var(--fg); font-weight: 600; }
+    .run-row {
+      margin-top: 1.25rem;
+      display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+    }
+    button.run {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.65rem 1.4rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button.run:hover:not(:disabled) { background: var(--accent-hover); }
+    button.run:disabled { opacity: 0.5; cursor: not-allowed; }
+    label { font-size: 0.9rem; color: var(--muted); display: flex; align-items: center; gap: 0.5rem; }
+    select {
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 0.9rem;
+    }
+    .status { color: var(--muted); font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      box-shadow: var(--shadow);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td { padding: 0.6rem 0.8rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface); font-weight: 600; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .fail { color: var(--fail); }
+    .ok { color: var(--ok); }
+    .warn-banner {
+      margin-top: 1rem;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+      color: var(--warn);
+      font-size: 0.88rem;
+      border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
+    }
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5rem;
+      font-size: 0.88rem;
+      box-shadow: var(--shadow);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .compare-table th, .compare-table td {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .compare-table th {
+      background: var(--surface);
+      text-align: left;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table .thumb-cell { width: 72px; padding: 0.35rem; }
+    .compare-table .thumb {
+      width: 64px; height: 64px;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+    .compare-table .fname { font-size: 0.78rem; color: var(--muted); word-break: break-all; max-width: 200px; }
+    .compare-table .label { font-weight: 600; }
+    .compare-table .score { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 0.4rem; }
+    .compare-table .nsfw { color: var(--fail); }
+    .compare-table .safe { color: var(--ok); }
+    .compare-table .disagree td.lib-cell { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+    .per-image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .image-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .image-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+    .image-card .body { padding: 0.6rem 0.8rem 0.8rem; }
+    .image-card .filename { font-weight: 600; font-size: 0.85rem; margin-bottom: 0.5rem; word-break: break-all; }
+    .image-card .pred {
+      display: flex; justify-content: space-between; gap: 0.5rem;
+      padding: 0.25rem 0; font-size: 0.85rem;
+    }
+    .image-card .pred .label { color: var(--muted); }
+    .image-card .pred .score { font-variant-numeric: tabular-nums; font-weight: 500; }
+    details { margin-top: 1.5rem; }
+    summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; user-select: none; }
+    pre.logs {
+      background: #0c0c0e;
+      color: #d4d4d4;
+      padding: 0.9rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>nsfw-libs-compare</h1>
+  <p class="subtitle">Drop images, run three NSFW classifiers, see the comparison.</p>
+
+  <div id="dropzone" class="dropzone">
+    <div><strong>Drop images or a folder here</strong></div>
+    <div class="hint">JPG · PNG · WEBP — up to 500 files, 20 MB each</div>
+    <div class="picker-row">
+      <button type="button" id="pick-files" class="picker">Pick files…</button>
+      <button type="button" id="pick-folder" class="picker">Pick folder…</button>
+    </div>
+    <input type="file" id="file-input" multiple accept="image/*" hidden>
+    <input type="file" id="folder-input" multiple webkitdirectory directory hidden>
+  </div>
+
+  <div id="previews" class="previews"></div>
+
+  <div class="mode-block">
+    <div class="mode-title-row">What do you want to compare?</div>
+    <div class="mode-cards">
+      <label class="mode-card">
+        <input type="radio" name="mode" value="fast" checked>
+        <div class="mode-icon">⚡</div>
+        <div class="mode-name">Compare predictions <span class="mode-tag">fast</span></div>
+        <div class="mode-desc">All libraries run in parallel. <strong>What you'd usually want.</strong> Labels and confidence are accurate; latency numbers are mixed up.</div>
+      </label>
+      <label class="mode-card">
+        <input type="radio" name="mode" value="clean">
+        <div class="mode-icon">⏱</div>
+        <div class="mode-name">Compare speed <span class="mode-tag">slower</span></div>
+        <div class="mode-desc">One library at a time, ~3× longer. Only pick this if you care about <strong>honest latency numbers</strong> per lib.</div>
+      </label>
+    </div>
+    <div class="run-row">
+      <button id="run-btn" class="run" disabled>Run benchmark</button>
+      <span id="status" class="status"></span>
+    </div>
+  </div>
+
+  <div id="results"></div>
+
+  <script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const folderInput = document.getElementById('folder-input');
+    const pickFilesBtn = document.getElementById('pick-files');
+    const pickFolderBtn = document.getElementById('pick-folder');
+    const previews = document.getElementById('previews');
+    const runBtn = document.getElementById('run-btn');
+    const statusEl = document.getElementById('status');
+    const resultsEl = document.getElementById('results');
+    const getMode = () => document.querySelector('input[name="mode"]:checked')?.value || 'fast';
+
+    let files = [];
+
+    function isImage(f) {
+      if (f.type && f.type.startsWith('image/')) return true;
+      return /\.(jpe?g|png|webp|bmp|gif|avif)$/i.test(f.name || '');
+    }
+
+    function tagWithPath(file, relPath) {
+      if (!relPath || relPath === file.name) return file;
+      try {
+        return new File([file], relPath, { type: file.type, lastModified: file.lastModified });
+      } catch (_) {
+        return file;
+      }
+    }
+
+    function addFiles(newFiles) {
+      const imgs = Array.from(newFiles).filter(isImage);
+      files = [...files, ...imgs];
+      renderPreviews();
+      runBtn.disabled = files.length === 0;
+      statusEl.textContent = files.length ? `${files.length} image${files.length === 1 ? '' : 's'} ready` : '';
+    }
+
+    async function walkEntry(entry, prefix = '') {
+      if (entry.isFile) {
+        const f = await new Promise((resolve, reject) => entry.file(resolve, reject));
+        return isImage(f) ? [tagWithPath(f, prefix + f.name)] : [];
+      }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const out = [];
+        // readEntries returns chunks; loop until empty
+        while (true) {
+          const batch = await new Promise((r, j) => reader.readEntries(r, j));
+          if (!batch.length) break;
+          for (const child of batch) {
+            out.push(...await walkEntry(child, prefix + entry.name + '/'));
+          }
+        }
+        return out;
+      }
+      return [];
+    }
+
+    function removeFile(idx) {
+      files.splice(idx, 1);
+      renderPreviews();
+      runBtn.disabled = files.length === 0;
+    }
+
+    function renderPreviews() {
+      previews.innerHTML = '';
+      files.forEach((f, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'preview';
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.title = f.name;
+        const btn = document.createElement('button');
+        btn.className = 'remove';
+        btn.textContent = '×';
+        btn.title = 'Remove';
+        btn.addEventListener('click', e => { e.stopPropagation(); removeFile(idx); });
+        wrap.appendChild(img);
+        wrap.appendChild(btn);
+        previews.appendChild(wrap);
+      });
+    }
+
+    pickFilesBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+    pickFolderBtn.addEventListener('click', e => { e.stopPropagation(); folderInput.click(); });
+    fileInput.addEventListener('change', e => addFiles(e.target.files));
+    folderInput.addEventListener('change', e => {
+      // webkitdirectory: each file has webkitRelativePath like "folder/sub/photo.jpg"
+      const renamed = Array.from(e.target.files).map(f => tagWithPath(f, f.webkitRelativePath || f.name));
+      addFiles(renamed);
+    });
+
+    ['dragenter', 'dragover'].forEach(ev =>
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('over'); })
+    );
+    ['dragleave', 'drop'].forEach(ev =>
+      dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('over'); })
+    );
+    dropzone.addEventListener('drop', async e => {
+      e.preventDefault();
+      const items = e.dataTransfer?.items;
+      // Walk entries if the browser supports it — this is what lets us drag folders.
+      if (items && items.length && items[0].webkitGetAsEntry) {
+        const collected = [];
+        const entries = [];
+        for (const it of items) {
+          const ent = it.webkitGetAsEntry?.();
+          if (ent) entries.push(ent);
+        }
+        statusEl.innerHTML = '<span class="spinner"></span> Reading folder…';
+        for (const ent of entries) collected.push(...await walkEntry(ent));
+        addFiles(collected);
+        return;
+      }
+      // Fallback: plain files
+      addFiles(e.dataTransfer.files);
+    });
+
+    runBtn.addEventListener('click', async () => {
+      if (files.length === 0) return;
+      runBtn.disabled = true;
+      statusEl.innerHTML = '<span class="spinner"></span> Running — first run loads models (~10-30s)…';
+      resultsEl.innerHTML = '';
+
+      const fd = new FormData();
+      for (const f of files) fd.append('images', f);
+
+      try {
+        const mode = getMode();
+        const r = await fetch(`/api/run?mode=${mode}`, { method: 'POST', body: fd });
+        const data = await r.json();
+        renderResults(data);
+      } catch (e) {
+        resultsEl.innerHTML = `<p class="fail">Error: ${escapeHtml(e.message)}</p>`;
+      } finally {
+        runBtn.disabled = false;
+        statusEl.innerHTML = '';
+      }
+    });
+
+    function renderResults(data) {
+      const { summary, lanes, sessionId, logs, exitCode } = data || {};
+      if (!summary) {
+        resultsEl.innerHTML =
+          `<p class="fail">No summary returned (exit code ${exitCode}).</p>` +
+          `<details open><summary>Server logs</summary><pre class="logs">${escapeHtml(logs || '')}</pre></details>`;
+        return;
+      }
+
+      let html = '<h2>Summary</h2><table><thead><tr>' +
+        '<th>Library</th><th>OK</th>' +
+        '<th class="num">Images</th><th class="num">Load (ms)</th>' +
+        '<th class="num">Mean (ms)</th><th class="num">Min</th><th class="num">Max</th>' +
+        '</tr></thead><tbody>';
+
+      for (const [name, lib] of Object.entries(summary.libraries)) {
+        if (lib.ok) {
+          html += `<tr>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td class="ok">✓</td>
+            <td class="num">${lib.count ?? 0}</td>
+            <td class="num">${fmt(lib.loadMs)}</td>
+            <td class="num">${fmt(lib.mean)}</td>
+            <td class="num">${fmt(lib.min)}</td>
+            <td class="num">${fmt(lib.max)}</td>
+          </tr>`;
+        } else {
+          html += `<tr>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td class="fail">✗</td>
+            <td colspan="5" class="fail">${escapeHtml(lib.error || 'failed')}</td>
+          </tr>`;
+        }
+      }
+      html += '</tbody></table>';
+
+      if (summary.contended) {
+        html += `<div class="warn-banner">⚠ Parallel mode — <strong>inferenceMs not comparable across lanes</strong>. Switch to <em>clean</em> mode for reportable numbers.</div>`;
+      }
+
+      // Comparison table: rows = images, columns = libraries
+      const laneNames = Object.keys(lanes || {});
+      const fileSet = new Set();
+      for (const lane of Object.values(lanes || {})) {
+        for (const r of lane.results || []) fileSet.add(r.file);
+      }
+      if (fileSet.size > 0 && laneNames.length > 0) {
+        html += '<h2>Side-by-side comparison</h2>';
+        html += '<table class="compare-table"><thead><tr><th colspan="2">Image</th>';
+        for (const n of laneNames) html += `<th>${escapeHtml(n)}</th>`;
+        html += '</tr></thead><tbody>';
+
+        for (const fname of fileSet) {
+          // Gather predictions per lane
+          const preds = laneNames.map(n => {
+            const r = (lanes[n].results || []).find(x => x.file === fname);
+            return r && r.top ? r.top : null;
+          });
+          // Disagreement detection: if any non-null label differs from the first
+          const labels = preds.filter(Boolean).map(p => normLabel(p.label));
+          const disagree = labels.length > 1 && new Set(labels).size > 1;
+
+          html += `<tr class="${disagree ? 'disagree' : ''}">`;
+          html += `<td class="thumb-cell"><img class="thumb" src="/api/image/${encodeURIComponent(sessionId)}/${encodeURIComponent(fname)}" alt=""></td>`;
+          html += `<td class="fname">${escapeHtml(fname)}</td>`;
+          for (const p of preds) {
+            if (!p) {
+              html += '<td class="lib-cell">—</td>';
+            } else {
+              const pct = (Number(p.score) * 100).toFixed(1);
+              const cls = isNsfwLabel(p.label) ? 'nsfw' : (isSafeLabel(p.label) ? 'safe' : '');
+              html += `<td class="lib-cell"><span class="label ${cls}">${escapeHtml(p.label)}</span><span class="score">${pct}%</span></td>`;
+            }
+          }
+          html += '</tr>';
+        }
+        html += '</tbody></table>';
+        html += '<p style="color: var(--muted); font-size: 0.82rem; margin-top: 0.5rem;">Rows highlighted in amber: libraries disagree on the top label.</p>';
+      }
+
+      html += `<details><summary>Server logs</summary><pre class="logs">${escapeHtml(logs || '')}</pre></details>`;
+      resultsEl.innerHTML = html;
+    }
+
+    function fmt(n) {
+      if (n == null || Number.isNaN(n)) return '—';
+      return Number(n).toFixed(1);
+    }
+
+    // Best-effort label normalisation so we can flag obvious disagreement across libs
+    // (their label spaces don't match exactly — this just collapses common synonyms).
+    function normLabel(s) {
+      const x = String(s ?? '').trim().toLowerCase();
+      if (!x) return '';
+      if (/^(porn|hentai|sexy|nsfw|nude|explicit|exposed)/i.test(x)) return 'nsfw';
+      if (/^(neutral|drawing|safe|sfw|normal|clothed|covered)/i.test(x)) return 'safe';
+      return x;
+    }
+    function isNsfwLabel(s) { return normLabel(s) === 'nsfw'; }
+    function isSafeLabel(s) { return normLabel(s) === 'safe'; }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+  </script>
+</body>
+</html>

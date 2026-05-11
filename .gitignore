@@ -1,0 +1,8 @@
+node_modules/
+results/*.json
+images/*
+!images/.gitkeep
+uploads/
+.omc/
+.claude/
+.DS_Store
