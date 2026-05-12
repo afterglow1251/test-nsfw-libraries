@@ -12,6 +12,7 @@ const LANES = [
   { name: 'nsfwjs',          module: './test-nsfwjs.js',          fn: 'runNsfwjs' },
   { name: 'hf-transformers', module: './test-hf-transformers.js', fn: 'runHfTransformers' },
   { name: 'tfjs-node',       module: './test-tfjs-node.js',       fn: 'runTfjsNode' },
+  { name: 'nudenet',         module: './test-nudenet.js',         fn: 'runNudenet' },
 ];
 
 const BENCH_MODE = process.env.BENCH_MODE ?? 'fast';

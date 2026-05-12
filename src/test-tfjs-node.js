@@ -1,12 +1,11 @@
 import * as tf from '@tensorflow/tfjs-node';
-import { listImages, loadImageBuffer, writeResult, timeIt, basename, pickTopLabel } from './utils.js';
+import path from 'node:path';
+import { listImages, loadImageBuffer, writeResult, timeIt, basename, pickTopLabel, ROOT } from './utils.js';
 
 const LIBRARY = 'tfjs-node';
-// Default to the GantMan NSFW MobileNetV2 weights served on JSDelivr.
-// Override with TFJS_MODEL_URL=... to point at any TFJS GraphModel/LayersModel.
-const MODEL_URL =
-  process.env.TFJS_MODEL_URL ??
-  'https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@master/example/nsfw_demo/public/model/model.json';
+// Local cached MobileNetV2 weights (see models/mobilenet_v2/). Override with TFJS_MODEL_URL=... to use a remote model.
+const LOCAL_MODEL = path.join(ROOT, 'models', 'mobilenet_v2', 'model.json');
+const MODEL_URL = process.env.TFJS_MODEL_URL ?? `file://${LOCAL_MODEL}`;
 const CLASSES = ['Drawing', 'Hentai', 'Neutral', 'Porn', 'Sexy'];
 const INPUT_SIZE = 224;
 

@@ -249,6 +249,16 @@
     .compare-table .nsfw { color: var(--fail); }
     .compare-table .safe { color: var(--ok); }
     .compare-table .disagree td.lib-cell { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+    .compare-table td.det-cell { padding: 0.4rem; }
+    .compare-table .det-cell .label {
+      display: inline-flex; align-items: baseline; gap: 0.25rem;
+      padding: 0.1rem 0.4rem; margin: 0.1rem; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 500;
+      border: 1px solid var(--border);
+    }
+    .compare-table .det-cell .label .score { margin-left: 0.15rem; font-size: 0.68rem; }
+    .compare-table .det-cell .label.nsfw { background: color-mix(in srgb, var(--fail) 12%, transparent); border-color: color-mix(in srgb, var(--fail) 35%, var(--border)); }
+    .compare-table .det-cell .label.safe { background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); }
     .per-image-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -517,21 +527,31 @@
         html += '</tr></thead><tbody>';
 
         for (const fname of fileSet) {
-          // Gather predictions per lane
-          const preds = laneNames.map(n => {
-            const r = (lanes[n].results || []).find(x => x.file === fname);
-            return r && r.top ? r.top : null;
-          });
-          // Disagreement detection: if any non-null label differs from the first
+          // Gather per-lane records
+          const recs = laneNames.map(n => (lanes[n].results || []).find(x => x.file === fname) || null);
+          const preds = recs.map(r => r && r.top ? r.top : null);
           const labels = preds.filter(Boolean).map(p => normLabel(p.label));
           const disagree = labels.length > 1 && new Set(labels).size > 1;
 
           html += `<tr class="${disagree ? 'disagree' : ''}">`;
           html += `<td class="thumb-cell"><img class="thumb" src="/api/image/${encodeURIComponent(sessionId)}/${encodeURIComponent(fname)}" alt=""></td>`;
           html += `<td class="fname">${escapeHtml(fname)}</td>`;
-          for (const p of preds) {
-            if (!p) {
-              html += '<td class="lib-cell">—</td>';
+          for (let i = 0; i < recs.length; i++) {
+            const r = recs[i];
+            const p = preds[i];
+            if (!p) { html += '<td class="lib-cell">—</td>'; continue; }
+            // Detector lanes ship per-object detections in r.raw with a `box` field.
+            const detections = Array.isArray(r?.raw) && r.raw.length && r.raw[0]?.box ? r.raw : null;
+            if (detections) {
+              const sorted = [...detections].sort((a, b) => b.score - a.score);
+              const items = sorted.map(d => {
+                const exposed = /_EXPOSED$/i.test(d.label);
+                const covered = /_COVERED$/i.test(d.label);
+                const cls = exposed ? 'nsfw' : (covered ? 'safe' : '');
+                const pct = (Number(d.score) * 100).toFixed(0);
+                return `<span class="label ${cls}" title="box: ${d.box.map(v=>Math.round(v)).join(', ')}">${escapeHtml(d.label)}<span class="score">${pct}%</span></span>`;
+              }).join(' ');
+              html += `<td class="lib-cell det-cell">${items}</td>`;
             } else {
               const pct = (Number(p.score) * 100).toFixed(1);
               const cls = isNsfwLabel(p.label) ? 'nsfw' : (isSafeLabel(p.label) ? 'safe' : '');

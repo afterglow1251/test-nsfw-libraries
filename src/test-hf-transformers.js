@@ -1,8 +1,10 @@
-import { listImages, writeResult, timeIt, basename, pickTopLabel } from './utils.js';
+import path from 'node:path';
+import { listImages, writeResult, timeIt, basename, pickTopLabel, ROOT } from './utils.js';
 
 const LIBRARY = 'hf-transformers';
-// Falconsai/nsfw_image_detection is the canonical small NSFW classifier on HF Hub.
-const MODEL = process.env.HF_MODEL ?? 'Falconsai/nsfw_image_detection';
+// ONNX-converted Falconsai classifier, mirrored locally under models/hf/.
+const MODEL = process.env.HF_MODEL ?? 'onnx-community/nsfw_image_detection-ONNX';
+const LOCAL_MODELS_DIR = process.env.HF_LOCAL_MODELS ?? path.join(ROOT, 'models', 'hf');
 
 export async function runHfTransformers() {
   const images = await listImages();
@@ -11,9 +13,12 @@ export async function runHfTransformers() {
     return { library: LIBRARY, results: [], loadMs: 0 };
   }
 
-  const { pipeline } = await import('@huggingface/transformers');
+  const { pipeline, env } = await import('@huggingface/transformers');
+  env.localModelPath = LOCAL_MODELS_DIR.endsWith(path.sep) ? LOCAL_MODELS_DIR : LOCAL_MODELS_DIR + path.sep;
+  env.allowRemoteModels = false;
 
-  const load = await timeIt(() => pipeline('image-classification', MODEL));
+  const dtype = process.env.HF_DTYPE ?? 'q8';
+  const load = await timeIt(() => pipeline('image-classification', MODEL, { dtype }));
   const classify = load.value;
   console.log(`[${LIBRARY}] model ${MODEL} loaded in ${load.ms.toFixed(0)}ms`);
 

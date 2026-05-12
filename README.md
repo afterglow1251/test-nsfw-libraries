@@ -1,87 +1,64 @@
 # nsfw-libs-compare
 
-Side-by-side benchmark of three NSFW image-classification libraries on the same image set.
+Side-by-side benchmark of four NSFW image libraries on the same image set, with a
+drag-and-drop web UI for inspecting per-image predictions.
 
 ## Libraries under test
 
-| Key       | Package                      | Approach                                       |
-|-----------|------------------------------|------------------------------------------------|
-| nsfwjs    | `nsfwjs`                     | MobileNet/InceptionV3 trained for NSFW classes |
-| hf        | `@huggingface/transformers`  | Transformers.js, image-classification pipeline |
-| tfjs      | `@tensorflow/tfjs-node`      | Raw TFJS backend — loads an NSFW model directly|
+| Key             | Package                      | Type        | License of bundled model |
+|-----------------|------------------------------|-------------|--------------------------|
+| nsfwjs          | `nsfwjs`                     | classifier  | MIT (model: MobileNetV2) |
+| hf-transformers | `@huggingface/transformers`  | classifier  | Apache-2.0 (Falconsai ViT) |
+| tfjs-node       | `@tensorflow/tfjs-node`      | classifier  | MIT (raw MobileNetV2 ggm) |
+| nudenet         | Python sidecar (`ultralytics`) | **detector** | **AGPL-3.0** (NudeNet + YOLOv8) |
 
-`nsfwjs` itself uses `@tensorflow/tfjs-node` under the hood, but the `tfjs` lane
-loads the model manually so we can compare cold-start, raw inference time, and
-output shape without nsfwjs's wrappers.
+The three classifier lanes return a single global label per image. NudeNet returns
+**bounding-box detections** for 18 anatomical classes (e.g. `MALE_GENITALIA_EXPOSED`,
+`FEMALE_BREAST_COVERED`). For images where a small NSFW region is surrounded by
+clothed/SFW content, the classifiers tend to dilute the signal and report `normal`;
+the detector flags the local region.
 
-## Layout
+⚠️ The NudeNet lane uses an AGPL-3.0 model. Fine for R&D, internal tools, and
+open-source projects. For closed-source commercial use, either buy an Ultralytics
+enterprise license or strip this lane.
 
-```
-src/
-  test-nsfwjs.js          # nsfwjs classifier
-  test-hf-transformers.js # Transformers.js pipeline
-  test-tfjs-node.js       # raw tfjs-node with NSFW model
-  _lane-runner.js         # child-process entry point used by run-all fast mode
-  run-all.js              # runs all lanes, writes results/summary.json
-  report.js               # prints comparison table from results/
-  utils.js                # shared helpers (image loading, timing, IO)
-images/                   # drop test images here (any name, jpg/png/webp)
-results/                  # per-library + summary JSON written here
-```
+## Requirements
+
+- Node.js ≥ 20, pnpm ≥ 9
+- Python 3 (system Python is fine; venv is created locally)
+- ~2 GB free disk (~200 MB models, ~1 GB Python venv)
 
 ## Setup
 
 ```bash
-cd /Users/yuriivoitko/Desktop/not_work/nsfw-libs-compare
-pnpm install
+pnpm install     # node deps
+pnpm bootstrap       # downloads models + creates .venv with ultralytics
 ```
 
-`@tensorflow/tfjs-node` will compile a native addon — that step is slow the first time.
+`pnpm bootstrap` is idempotent — re-running skips anything already present.
+
+`@tensorflow/tfjs-node` will compile a native addon during `pnpm install` — slow first time.
 
 ## Usage
 
-1. Drop test images into `images/`.
-2. Run all lanes (fast parallel mode): `pnpm start`
-3. Run all lanes (clean sequential mode): `pnpm bench`
-4. Run a single library: `pnpm test:nsfwjs` (or `:hf`, `:tfjs`).
-5. Print the comparison report: `pnpm run report`.
-
-### `pnpm start` — fast parallel mode (default)
-
-Runs all lanes concurrently in isolated child processes using `child_process.fork`.
-Per-lane stdout/stderr is prefixed `[lane]`. Wall-clock time is much faster than
-sequential, but `inferenceMs` numbers reflect CPU contention and are **NOT comparable
-across lanes**.
+1. Drop test images into `images/`, or use the web UI to upload from a folder.
+2. Web UI: `pnpm start` → http://localhost:3000
+3. CLI, clean sequential mode (reportable numbers): `pnpm bench`
+4. CLI, fast parallel mode (dev loop): `BENCH_MODE=fast node src/run-all.js`
 
 ### `pnpm bench` — clean sequential mode
 
 Runs each lane one at a time. Use this when you want reportable per-lane numbers.
-Equivalent to:
+`BENCH_MODE=fast node src/run-all.js` runs lanes in parallel — faster wall-clock,
+but `inferenceMs` reflects CPU contention and is **not comparable across lanes**.
 
-```bash
-BENCH_MODE=clean MAX_CONCURRENCY=1 node src/run-all.js
-```
+`MAX_CONCURRENCY=N` caps concurrent lanes in fast mode (useful on memory-constrained hosts).
 
-### `MAX_CONCURRENCY=N pnpm start` — cap concurrent lanes
-
-Useful on memory-constrained hosts (e.g. `MAX_CONCURRENCY=2` on an 8 GB machine):
-
-```bash
-MAX_CONCURRENCY=2 pnpm start
-```
-
-Each per-library run writes `results/<library>.json` with per-image
-predictions and timing. `run-all.js` additionally writes
-`results/summary.json` with aggregate stats (mean latency, min, max).
-
-## Cancellation
-
-If you Ctrl-C during a cold run, the HF on-disk cache at `~/.cache/huggingface/` may
-be partially written; clear it if a subsequent run misbehaves.
+Each lane writes `results/<library>.json` with per-image predictions and timing.
+`run-all.js` additionally writes `results/summary.json` with aggregate stats.
 
 ## Notes
 
-- Models are downloaded on first run and cached. First run will be slow.
-- On Apple Silicon, `@tensorflow/tfjs-node` uses CPU; that's fine for a
-  comparison since every library runs on the same backend.
-- Only `pnpm bench` numbers should be quoted in cross-library comparisons. `pnpm start` is for the dev loop.
+- On Apple Silicon, `@tensorflow/tfjs-node` runs on CPU — same backend for every lane, so comparisons stay fair.
+- NudeNet detections include bounding-box coordinates in `raw[i].box`; the web UI renders them as label chips with the box in the tooltip.
+- Only `pnpm bench` numbers should be quoted in cross-library comparisons.

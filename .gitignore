@@ -6,3 +6,7 @@ uploads/
 .omc/
 .claude/
 .DS_Store
+.venv/
+models/
+.ultralytics/
+Ultralytics/

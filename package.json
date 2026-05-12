@@ -10,7 +10,9 @@
     "pnpm": ">=9"
   },
   "scripts": {
-    "start": "node src/server.js"
+    "bootstrap": "node scripts/setup.js",
+    "start": "node src/server.js",
+    "bench": "BENCH_MODE=clean node src/run-all.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.0.0",
